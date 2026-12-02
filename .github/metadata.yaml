@@ -2,7 +2,7 @@
 description: "Swift macro for generating convenience initializers by splatting nested struct properties."
 homepage: "https://rule.codes"
 topics:
-  - compositions
+  - atoms
   - code-generation
   - convenience-initializers
   - spm
@@ -13,4 +13,4 @@ topics:
   - swift-package-manager
 readme:
   family: E
-layer: compositions
+layer: atoms

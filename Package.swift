@@ -21,9 +21,8 @@ let package = Package(
         .package(url: "https://github.com/swiftlang/swift-syntax.git", "604.0.0"..<"605.0.0")
     ],
     targets: [
-        // Compiler plugin with macro implementation
         .macro(
-            name: "SplatPlugin",
+            name: "Splat Macros",
             dependencies: [
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
                 .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
@@ -32,24 +31,20 @@ let package = Package(
             ]
         ),
 
-        // Library that exposes the macro
         .target(
             name: "Splat",
-            dependencies: [.target(name: "SplatPlugin")]
+            dependencies: [.target(name: "Splat Macros")]
         ),
-
-        // Test fixtures for cross-module testing
         .target(
-            name: "SplatTestFixtures",
+            name: "Splat Test Support",
             dependencies: [.target(name: "Splat")]
         ),
 
-        // Tests
         .testTarget(
-            name: "SplatTests",
+            name: "Splat Tests",
             dependencies: [
                 .target(name: "Splat"),
-                .target(name: "SplatTestFixtures"),
+                .target(name: "Splat Test Support"),
             ]
         ),
     ],

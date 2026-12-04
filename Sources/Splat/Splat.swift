@@ -2,4 +2,4 @@
 public macro Splat(
     propertyName: String = "arguments",
     structName: String = "Arguments"
-) = #externalMacro(module: "SplatPlugin", type: "SplatMacro")
+) = #externalMacro(module: "Splat_Macros", type: "Splat")

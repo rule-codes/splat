@@ -1,4 +1,3 @@
-import Foundation
 import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
@@ -15,29 +14,10 @@ func splatArgumentLabel(_ name: String) -> String {
     return isPlainIdentifier ? bare : "`\(bare)`"
 }
 
-public struct SplatMacro: MemberMacro {
-    struct PropertyInfo {
-        let name: String
-        let type: TypeSyntax
-        let doc: String?
-        let path: [String]
-        let defaultValue: InitializerClauseSyntax?
+/// The `@Splat` macro: an initializer that takes the properties of the nested `Arguments` struct one by one.
+public struct Splat {}
 
-        init(
-            name: String,
-            type: TypeSyntax,
-            doc: String?,
-            path: [String] = [],
-            defaultValue: InitializerClauseSyntax? = nil
-        ) {
-            self.name = name
-            self.type = type
-            self.doc = doc
-            self.path = path
-            self.defaultValue = defaultValue
-        }
-    }
-
+extension Splat: MemberMacro {
     public static func expansion(
         of node: AttributeSyntax,
         providingMembersOf declaration: some DeclGroupSyntax,
@@ -45,40 +25,27 @@ public struct SplatMacro: MemberMacro {
         in context: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
 
-        let structName: String
-        let propertyName: String
-
-        if case .argumentList(let arguments) = node.arguments {
-            if let structArg = arguments.first(where: { $0.label?.text == "structName" }),
-                let stringLiteral = structArg.expression.as(StringLiteralExprSyntax.self),
+        func literal(labeled label: String) -> String? {
+            guard case .argumentList(let arguments) = node.arguments,
+                let argument = arguments.first(where: { $0.label?.text == label }),
+                let stringLiteral = argument.expression.as(StringLiteralExprSyntax.self),
                 stringLiteral.segments.count == 1,
                 case .stringSegment(let segment) = stringLiteral.segments.first
-            {
-                structName = segment.content.text
-            } else {
-                structName = "Arguments"
+            else {
+                return nil
             }
-
-            if let propArg = arguments.first(where: { $0.label?.text == "propertyName" }),
-                let stringLiteral = propArg.expression.as(StringLiteralExprSyntax.self),
-                stringLiteral.segments.count == 1,
-                case .stringSegment(let segment) = stringLiteral.segments.first
-            {
-                propertyName = segment.content.text
-            } else {
-                propertyName = "arguments"
-            }
-        } else {
-            structName = "Arguments"
-            propertyName = "arguments"
+            return segment.content.text
         }
+
+        let structName = literal(labeled: "structName") ?? "Arguments"
+        let propertyName = literal(labeled: "propertyName") ?? "arguments"
 
         guard
             let targetStruct = declaration.memberBlock.members
                 .compactMap({ $0.decl.as(StructDeclSyntax.self) })
                 .first(where: { $0.name.text == structName })
         else {
-            throw SplatError.noTargetStruct(structName)
+            throw Splat.Error.noTargetStruct(structName)
         }
 
         func stripBackticks(_ text: String) -> String {
@@ -103,7 +70,7 @@ public struct SplatMacro: MemberMacro {
             from targetStruct: StructDeclSyntax,
             in declaration: some DeclGroupSyntax,
             path: [String] = []
-        ) -> [PropertyInfo] {
+        ) -> [Property] {
             let explicitInits = targetStruct.memberBlock.members
                 .compactMap { $0.decl.as(InitializerDeclSyntax.self) }
 
@@ -127,7 +94,7 @@ public struct SplatMacro: MemberMacro {
             let directProperties = targetStruct.memberBlock.members
                 .compactMap { $0.decl.as(VariableDeclSyntax.self) }
                 .filter { $0.bindings.first?.accessorBlock == nil }
-                .flatMap { variable -> [PropertyInfo] in
+                .flatMap { variable -> [Property] in
                     let docComment = extractDocComment(from: variable)
                     return variable.bindings.compactMap { binding in
                         guard let identifier = binding.pattern.as(IdentifierPatternSyntax.self),
@@ -136,7 +103,7 @@ public struct SplatMacro: MemberMacro {
                             return nil
                         }
                         let name = stripBackticks(identifier.identifier.text)
-                        return PropertyInfo(
+                        return Property(
                             name: name,
                             type: type,
                             doc: docComment,
@@ -146,7 +113,7 @@ public struct SplatMacro: MemberMacro {
                     }
                 }
 
-            var allProperties: [PropertyInfo] = []
+            var allProperties: [Property] = []
 
             for property in directProperties {
                 let typeString = property.type.trimmed.description
@@ -156,9 +123,12 @@ public struct SplatMacro: MemberMacro {
                     if parentTypeName.hasSuffix(".Arguments") {
                         parentTypeName = String(parentTypeName.dropLast(".Arguments".count))
                     }
-                    parentTypeName = parentTypeName.trimmingCharacters(
-                        in: CharacterSet(charactersIn: "`")
-                    )
+                    while parentTypeName.first == "`" {
+                        parentTypeName.removeFirst()
+                    }
+                    while parentTypeName.last == "`" {
+                        parentTypeName.removeLast()
+                    }
 
                     if let nestedStruct = declaration.memberBlock.members
                         .compactMap({ $0.decl.as(StructDeclSyntax.self) })
@@ -247,23 +217,23 @@ public struct SplatMacro: MemberMacro {
 
         let hasThrowingInit = hasThrowingParentInit || hasThrowingArgumentsInit
 
-        let simpleThrowsClause: String
-        let simpleTryKeyword: String
-        if hasThrowingInit {
-            if let errorType = declaration.memberBlock.members
-                .compactMap({ $0.decl.as(InitializerDeclSyntax.self) })
-                .first(where: { $0.signature.effectSpecifiers?.throwsClause != nil })?
-                .signature.effectSpecifiers?.throwsClause?.type
-            {
-                simpleThrowsClause = "throws(Self.\(errorType.trimmed)) "
+        let thrownType = declaration.memberBlock.members
+            .compactMap { $0.decl.as(InitializerDeclSyntax.self) }
+            .first { $0.signature.effectSpecifiers?.throwsClause != nil }?
+            .signature.effectSpecifiers?.throwsClause?.type
+
+        let throwsClause: String =
+            if !hasThrowingInit {
+                ""
+            } else if let thrownType {
+                "throws(Self.\(thrownType.trimmed))"
             } else {
-                simpleThrowsClause = "throws "
+                "throws"
             }
-            simpleTryKeyword = "try "
-        } else {
-            simpleThrowsClause = ""
-            simpleTryKeyword = ""
-        }
+
+        let tryKeyword = hasThrowingInit ? "try " : ""
+        let simpleThrowsClause = throwsClause.isEmpty ? "" : "\(throwsClause) "
+        let simpleTryKeyword = tryKeyword
 
         guard !properties.isEmpty else {
             let summaryDoc = """
@@ -288,7 +258,7 @@ public struct SplatMacro: MemberMacro {
             )
         }
 
-        func buildArgumentsInit(properties: [PropertyInfo]) -> String {
+        func buildArgumentsInit(properties: [Property]) -> String {
             let allDirect = properties.allSatisfy { $0.path.isEmpty }
 
             if allDirect {
@@ -297,7 +267,7 @@ public struct SplatMacro: MemberMacro {
                 )
             }
 
-            var groups: [(key: String?, props: [PropertyInfo])] = []
+            var groups: [(key: String?, props: [Property])] = []
             for property in properties {
                 let key = property.path.first
                 if let last = groups.indices.last, groups[last].key == key {
@@ -314,7 +284,7 @@ public struct SplatMacro: MemberMacro {
                     )
                 }
                 let nestedProps = props.map { prop in
-                    PropertyInfo(
+                    Property(
                         name: prop.name,
                         type: prop.type,
                         doc: prop.doc,
@@ -328,23 +298,6 @@ public struct SplatMacro: MemberMacro {
         }
 
         let argumentsCallArgs = buildArgumentsInit(properties: properties)
-
-        let throwsClause: String
-        if hasThrowingInit {
-            if let errorType = declaration.memberBlock.members
-                .compactMap({ $0.decl.as(InitializerDeclSyntax.self) })
-                .first(where: { $0.signature.effectSpecifiers?.throwsClause != nil })?
-                .signature.effectSpecifiers?.throwsClause?.type
-            {
-                throwsClause = "throws(Self.\(errorType.trimmed))"
-            } else {
-                throwsClause = "throws"
-            }
-        } else {
-            throwsClause = ""
-        }
-
-        let tryKeyword = hasThrowingInit ? "try " : ""
 
         let (argumentsInitDoc, argumentsParamDocs): (String?, [String: String]) = {
             let inits = targetStruct.memberBlock.members
@@ -413,13 +366,8 @@ public struct SplatMacro: MemberMacro {
         }()
 
         let parameterDocs = properties.map { property in
-            if let doc = argumentsParamDocs[property.name] {
-                return "///   - \(property.name): \(doc)"
-            } else if let doc = property.doc {
-                return "///   - \(property.name): \(doc)"
-            } else {
-                return "///   - \(property.name): \(property.type.trimmed)"
-            }
+            let doc = argumentsParamDocs[property.name] ?? property.doc ?? "\(property.type.trimmed)"
+            return "///   - \(property.name): \(doc)"
         }.joined(separator: "\n")
 
         let throwsDocs: String = {
@@ -470,17 +418,17 @@ public struct SplatMacro: MemberMacro {
             return "\n/// - Throws: Error if initialization fails."
         }()
 
-        let summaryDoc: String
-        if let initDoc = argumentsInitDoc {
-            summaryDoc = "/// \(initDoc)"
-        } else {
-            summaryDoc = """
+        let summaryDoc =
+            if let initDoc = argumentsInitDoc {
+                "/// \(initDoc)"
+            } else {
+                """
                 /// Initializer accepting ``\(structName)`` properties as individual parameters.
                 ///
                 /// This initializer provides direct parameter access without explicitly creating
                 /// a ``\(structName)`` instance.
                 """
-        }
+            }
 
         let initializer: DeclSyntax = """
             \(raw: discardableResultAttr)\(raw: summaryDoc)
@@ -497,25 +445,10 @@ public struct SplatMacro: MemberMacro {
             """
 
         var declarations: [DeclSyntax] = [initializer]
-        if let allCases = ExhaustiveCases.generate(properties: properties, structName: structName) {
+        if let allCases = Splat.Cases.generate(properties: properties, structName: structName) {
             declarations.append(allCases)
         }
         return declarations
-    }
-}
-
-enum SplatError: Swift::Error, CustomStringConvertible {
-    case noTargetStruct(String)
-    case noProperties
-
-    var description: String {
-        switch self {
-        case .noTargetStruct(let name):
-            return "@Splat requires a nested struct named '\(name)'"
-
-        case .noProperties:
-            return "Target struct has no stored properties to splat"
-        }
     }
 }
 

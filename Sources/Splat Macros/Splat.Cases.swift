@@ -1,10 +1,14 @@
 import SwiftSyntax
 import SwiftSyntaxBuilder
 
-enum ExhaustiveCases {
+extension Splat {
+    /// The `allCases` member of a struct whose splatted properties are all `Bool?`.
+    enum Cases {}
+}
 
+extension Splat.Cases {
     static func generate(
-        properties: [SplatMacro.PropertyInfo],
+        properties: [Splat.Property],
         structName: String
     ) -> DeclSyntax? {
         guard !properties.isEmpty else { return nil }
@@ -41,7 +45,7 @@ enum ExhaustiveCases {
     }
 
     private static func buildChain(
-        properties: [SplatMacro.PropertyInfo],
+        properties: [Splat.Property],
         structName: String
     ) -> String {
         let n = properties.count
@@ -52,7 +56,7 @@ enum ExhaustiveCases {
 
         var lines: [String] = []
 
-        for i in 0..<n {
+        for i in properties.indices {
             let nest = String(repeating: "    ", count: i)
             let op = i < n - 1 ? "flatMap" : "map"
             lines.append("\(nest)_v.\(op) { v\(i) in")

@@ -2,7 +2,15 @@ import Splat
 import Testing
 
 @Suite
-struct SplatTests {
+struct `Splat Tests` {
+    @Suite
+    struct Unit {}
+
+    @Suite
+    struct Integration {}
+}
+
+extension `Splat Tests`.Unit {
 
     @Test func `basic splat works`() {
         @Splat
@@ -25,14 +33,14 @@ struct SplatTests {
         #expect(person.arguments.age == 30)
     }
 
-    @Test func `splat with throws`() {
+    @Test func `splat with throws`() throws {
         @Splat
         struct Donor: Sendable {
             let arguments: Arguments
 
             init(_ arguments: Arguments) throws {
                 guard arguments.isAlive else {
-                    throw ValidationError()
+                    throw Error()
                 }
                 self.arguments = arguments
             }
@@ -41,17 +49,17 @@ struct SplatTests {
                 let isAlive: Bool
             }
 
-            struct ValidationError: Swift::Error {}
+            struct Error: Swift::Error {}
         }
 
         // Test successful case
-        let donor = try? Donor(isAlive: true)
-        #expect(donor != nil)
-        #expect(donor?.arguments.isAlive == true)
+        let donor = try Donor(isAlive: true)
+        #expect(donor.arguments.isAlive == true)
 
         // Test failure case
-        let failedDonor = try? Donor(isAlive: false)
-        #expect(failedDonor == nil)
+        #expect(throws: Donor.Error.self) {
+            try Donor(isAlive: false)
+        }
     }
 
     @Test func `splat with typed throws`() {
@@ -59,9 +67,9 @@ struct SplatTests {
         struct Donor: Sendable {
             let arguments: Arguments
 
-            init(_ arguments: Arguments) throws(ValidationError) {
+            init(_ arguments: Arguments) throws(Error) {
                 guard arguments.isAlive else {
-                    throw ValidationError()
+                    throw Error()
                 }
                 self.arguments = arguments
             }
@@ -70,11 +78,11 @@ struct SplatTests {
                 let isAlive: Bool
             }
 
-            struct ValidationError: Swift::Error {}
+            struct Error: Swift::Error {}
         }
 
         // Test successful case
-        do {
+        do throws(Donor.Error) {
             let donor = try Donor(isAlive: true)
             #expect(donor.arguments.isAlive == true)
         } catch {
@@ -82,7 +90,7 @@ struct SplatTests {
         }
 
         // Test failure case
-        do {
+        do throws(Donor.Error) {
             _ = try Donor(isAlive: false)
             Issue.record("Should throw for invalid input")
         } catch {
@@ -90,14 +98,14 @@ struct SplatTests {
         }
     }
 
-    @Test func `splat with optional types`() {
+    @Test func `splat with optional types`() throws {
         @Splat
         struct Donor: Sendable {
             let arguments: Arguments
 
             init(_ arguments: Arguments) throws {
                 guard arguments.isAlive == true || arguments.isDeceased == true else {
-                    throw ValidationError()
+                    throw Error()
                 }
                 self.arguments = arguments
             }
@@ -107,20 +115,21 @@ struct SplatTests {
                 let isDeceased: Bool?
             }
 
-            struct ValidationError: Swift::Error {}
+            struct Error: Swift::Error {}
         }
 
         // Test with one option true
-        let donor1 = try? Donor(isAlive: true, isDeceased: nil)
-        #expect(donor1 != nil)
+        let donor1 = try Donor(isAlive: true, isDeceased: nil)
+        #expect(donor1.arguments.isAlive == true)
 
         // Test with other option true
-        let donor2 = try? Donor(isAlive: nil, isDeceased: true)
-        #expect(donor2 != nil)
+        let donor2 = try Donor(isAlive: nil, isDeceased: true)
+        #expect(donor2.arguments.isDeceased == true)
 
         // Test with both false
-        let donor3 = try? Donor(isAlive: false, isDeceased: false)
-        #expect(donor3 == nil)
+        #expect(throws: Donor.Error.self) {
+            try Donor(isAlive: false, isDeceased: false)
+        }
     }
 
     @Test func `splat with custom names`() {
@@ -187,7 +196,7 @@ struct SplatTests {
         #expect(article3.arguments.condition3 == nil)
     }
 
-    @Test func `splat preserves default values with throws`() {
+    @Test func `splat preserves default values with throws`() throws {
         @Splat
         struct Checker: Sendable {
             let arguments: Arguments
@@ -221,14 +230,14 @@ struct SplatTests {
         }
 
         // Omit optional params — they default to nil
-        let result = try? Checker(required: true)
-        #expect(result != nil)
-        #expect(result?.arguments.optional1 == nil)
-        #expect(result?.arguments.optional2 == nil)
+        let result = try Checker(required: true)
+        #expect(result.arguments.optional1 == nil)
+        #expect(result.arguments.optional2 == nil)
 
         // Omit everything — required defaults to nil, throws
-        let failed = try? Checker()
-        #expect(failed == nil)
+        #expect(throws: Checker.Error.self) {
+            try Checker()
+        }
     }
 
     @Test func `allCases generates exhaustive Bool? combinations`() {
@@ -471,5 +480,38 @@ struct SplatTests {
         #expect(report.arguments.title == "Mixed")
         #expect(report.arguments.alpha.exception == false)
         #expect(report.arguments.count == 3)
+    }
+
+    @Test func `verify DocC comment generation`() throws {
+        @Splat
+        struct Example: Sendable {
+            let arguments: Arguments
+
+            struct Arguments: Sendable {
+                /// The person's name
+                let name: String
+
+                /// The person's age
+                let age: Int
+
+                /// Whether the person is active
+                let isActive: Bool
+            }
+
+            init(_ arguments: Arguments) throws {
+                guard arguments.isActive else {
+                    throw Error()
+                }
+                self.arguments = arguments
+            }
+
+            struct Error: Swift::Error {}
+        }
+
+        // Test that it compiles and works
+        let example = try Example(name: "Test", age: 25, isActive: true)
+        #expect(example.arguments.name == "Test")
+        #expect(example.arguments.age == 25)
+        #expect(example.arguments.isActive == true)
     }
 }

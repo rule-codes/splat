@@ -13,4 +13,4 @@ topics:
   - swift-package-manager
 readme:
   family: E
-layer: atoms
+class: atom

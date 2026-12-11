@@ -454,6 +454,78 @@ extension `Splat Tests`.Unit {
         #expect(report.arguments.count == 3)
     }
 
+    @Test func `computed properties and properties without a type annotation are not parameters`() {
+        @Splat
+        struct Greeting: Sendable {
+            let arguments: Arguments
+
+            init(_ arguments: Arguments) {
+                self.arguments = arguments
+            }
+
+            struct Arguments: Sendable {
+                let name: String
+                let greeting = "Hello"
+                var shout: String { name.uppercased() }
+            }
+        }
+
+        let greeting = Greeting(name: "Ada")
+        #expect(greeting.arguments.name == "Ada")
+        #expect(greeting.arguments.greeting == "Hello")
+        #expect(greeting.arguments.shout == "ADA")
+    }
+
+    @Test func `an arguments initializer without parameters gives an initializer without parameters`() {
+        @Splat
+        struct Defaults: Sendable {
+            let arguments: Arguments
+
+            init(_ arguments: Arguments) {
+                self.arguments = arguments
+            }
+
+            struct Arguments: Sendable {
+                let name: String
+
+                init() {
+                    self.name = "default"
+                }
+            }
+        }
+
+        #expect(Defaults().arguments.name == "default")
+    }
+
+    @Test func `a typed error thrown only by the arguments initializer is thrown untyped`() {
+        @Splat
+        struct Donor: Sendable {
+            let arguments: Arguments
+
+            init(_ arguments: Arguments) {
+                self.arguments = arguments
+            }
+
+            struct Arguments: Sendable {
+                let isAlive: Bool
+
+                init(isAlive: Bool) throws(Failure) {
+                    guard isAlive else { throw Failure() }
+                    self.isAlive = isAlive
+                }
+            }
+
+            struct Failure: Swift::Error {}
+        }
+
+        #expect(throws: Donor.Failure.self) {
+            try Donor(isAlive: false)
+        }
+        #expect(throws: Never.self) {
+            try Donor(isAlive: true)
+        }
+    }
+
     @Test func `verify DocC comment generation`() throws {
         @Splat
         struct Example: Sendable {

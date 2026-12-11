@@ -47,6 +47,15 @@ let package = Package(
                 .target(name: "Splat Test Support"),
             ]
         ),
+        .testTarget(
+            name: "Splat Macros Tests",
+            dependencies: [
+                .target(name: "Splat Macros"),
+                .product(name: "SwiftParser", package: "swift-syntax"),
+                .product(name: "SwiftSyntax", package: "swift-syntax"),
+                .product(name: "SwiftSyntaxMacroExpansion", package: "swift-syntax"),
+            ]
+        ),
     ],
     swiftLanguageModes: [.v6]
 )

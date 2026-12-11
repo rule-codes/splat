@@ -14,8 +14,7 @@ func splatArgumentLabel(_ name: String) -> String {
     return isPlainIdentifier ? bare : "`\(bare)`"
 }
 
-/// The `@Splat` macro: an initializer that takes the properties of the nested `Arguments` struct one by one.
-public struct Splat {}
+@frozen public struct Splat {}
 
 extension Splat: MemberMacro {
     public static func expansion(

@@ -1,9 +1,8 @@
 import Splat
 
 extension Fixture {
-    /// A type whose initializer throws a typed error when `isValid` is false.
     @Splat
-    public struct Validation: Sendable {
+    @frozen public struct Validation: Sendable {
         public let arguments: Arguments
 
         public init(_ arguments: Arguments) throws(Error) {
@@ -13,7 +12,7 @@ extension Fixture {
             self.arguments = arguments
         }
 
-        public struct Arguments: Sendable {
+        @frozen public struct Arguments: Sendable {
             public let isValid: Bool
 
             public init(isValid: Bool) {
@@ -21,7 +20,7 @@ extension Fixture {
             }
         }
 
-        public struct Error: Swift::Error, Sendable {
+        @frozen public struct Error: Swift::Error, Sendable {
             public let reason: String
 
             public init(reason: String) {

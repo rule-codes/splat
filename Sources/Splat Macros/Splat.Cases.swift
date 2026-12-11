@@ -2,7 +2,6 @@ import SwiftSyntax
 import SwiftSyntaxBuilder
 
 extension Splat {
-    /// The `allCases` member of a struct whose splatted properties are all `Bool?`.
     enum Cases {}
 }
 

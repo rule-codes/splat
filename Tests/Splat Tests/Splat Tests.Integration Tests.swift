@@ -1,20 +1,10 @@
-//
-//  Tests that `@Splat` initializers keep typed throws, and work for a type
-//  nested in a namespace, when called from another module.
-//
-
 import Splat_Test_Support
 import Testing
 
 extension `Splat Tests`.Integration {
 
-    // MARK: - Typed throws across modules
-
     @Test
     func `typed throws propagates across modules`() {
-        // When the `@Splat` initializer is called from a different module,
-        // it must still throw `Fixture.Validation.Error`. If it throws
-        // `any Error`, the `try` in this `do throws(...)` does not compile.
         do throws(Fixture.Validation.Error) {
             _ = try Fixture.Validation(isValid: false)
             Issue.record("Should have thrown an error")
@@ -43,8 +33,6 @@ extension `Splat Tests`.Integration {
         }
     }
 
-    // MARK: - Init syntax (typed throws)
-
     @Test
     func `callable style typed throws`() {
         do throws(Fixture.Validation.Error) {
@@ -65,8 +53,6 @@ extension `Splat Tests`.Integration {
         }
     }
 
-    // MARK: - Init syntax (non-throwing, in a namespace)
-
     @Test
     func `regular callable style`() {
         let result = Fixture.Condition(satisfied: true)
@@ -79,14 +65,4 @@ extension `Splat Tests`.Integration {
         #expect(result.output == .valid)
     }
 
-    // MARK: - Backtick-escaped names
-    //
-    // NOTE: There is a Swift compiler bug where callable syntax `Type(args)`
-    // doesn't correctly resolve @Splat-generated initializers with backtick-escaped
-    // parameter names (names containing spaces) across module boundaries.
-    // See https://github.com/rule-codes/splat/issues/9.
-    //
-    // The workaround is to use explicit `.init` syntax:
-    //   `Type`.init(`param with spaces`: value)  // Works
-    //   `Type`(`param with spaces`: value)       // Fails - Swift bug
 }

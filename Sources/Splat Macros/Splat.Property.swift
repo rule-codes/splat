@@ -1,7 +1,6 @@
 import SwiftSyntax
 
 extension Splat {
-    /// A stored property of the target struct, at `path` below it when it comes from a nested `Arguments`.
     struct Property {
         let name: String
         let type: TypeSyntax

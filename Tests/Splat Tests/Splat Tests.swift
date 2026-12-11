@@ -27,7 +27,6 @@ extension `Splat Tests`.Unit {
             }
         }
 
-        // Test that the splatted initializer works
         let person = Person(name: "Alice", age: 30)
         #expect(person.arguments.name == "Alice")
         #expect(person.arguments.age == 30)
@@ -52,11 +51,9 @@ extension `Splat Tests`.Unit {
             struct Error: Swift::Error {}
         }
 
-        // Test successful case
         let donor = try Donor(isAlive: true)
         #expect(donor.arguments.isAlive == true)
 
-        // Test failure case
         #expect(throws: Donor.Error.self) {
             try Donor(isAlive: false)
         }
@@ -81,7 +78,6 @@ extension `Splat Tests`.Unit {
             struct Error: Swift::Error {}
         }
 
-        // Test successful case
         do throws(Donor.Error) {
             let donor = try Donor(isAlive: true)
             #expect(donor.arguments.isAlive == true)
@@ -89,12 +85,10 @@ extension `Splat Tests`.Unit {
             Issue.record("Should not throw for valid input")
         }
 
-        // Test failure case
         do throws(Donor.Error) {
             _ = try Donor(isAlive: false)
             Issue.record("Should throw for invalid input")
         } catch {
-            // Expected
         }
     }
 
@@ -118,15 +112,12 @@ extension `Splat Tests`.Unit {
             struct Error: Swift::Error {}
         }
 
-        // Test with one option true
         let donor1 = try Donor(isAlive: true, isDeceased: nil)
         #expect(donor1.arguments.isAlive == true)
 
-        // Test with other option true
         let donor2 = try Donor(isAlive: nil, isDeceased: true)
         #expect(donor2.arguments.isDeceased == true)
 
-        // Test with both false
         #expect(throws: Donor.Error.self) {
             try Donor(isAlive: false, isDeceased: false)
         }
@@ -146,7 +137,6 @@ extension `Splat Tests`.Unit {
             }
         }
 
-        // Test that the splatted initializer works with custom names
         let machine = Machine(isActive: true)
         #expect(machine.state.isActive == true)
     }
@@ -177,19 +167,16 @@ extension `Splat Tests`.Unit {
             }
         }
 
-        // Test calling with all parameters omitted (all default to nil)
         let article1 = LegalArticle()
         #expect(article1.arguments.condition1 == nil)
         #expect(article1.arguments.condition2 == nil)
         #expect(article1.arguments.condition3 == nil)
 
-        // Test calling with only some parameters (others default to nil)
         let article2 = LegalArticle(condition1: true)
         #expect(article2.arguments.condition1 == true)
         #expect(article2.arguments.condition2 == nil)
         #expect(article2.arguments.condition3 == nil)
 
-        // Test calling with all parameters explicit
         let article3 = LegalArticle(condition1: true, condition2: false, condition3: nil)
         #expect(article3.arguments.condition1 == true)
         #expect(article3.arguments.condition2 == false)
@@ -229,12 +216,10 @@ extension `Splat Tests`.Unit {
             }
         }
 
-        // Omit optional params — they default to nil
         let result = try Checker(required: true)
         #expect(result.arguments.optional1 == nil)
         #expect(result.arguments.optional2 == nil)
 
-        // Omit everything — required defaults to nil, throws
         #expect(throws: Checker.Error.self) {
             try Checker()
         }
@@ -263,10 +248,8 @@ extension `Splat Tests`.Unit {
             }
         }
 
-        // 3^2 = 9 combinations
         #expect(Rule.allCases.count == 9)
 
-        // Verify all combinations present
         let values: [Bool?] = [true, false, nil]
         for v0 in values {
             for v1 in values {
@@ -335,7 +318,6 @@ extension `Splat Tests`.Unit {
             }
         }
 
-        // 3^3 = 27 combinations
         #expect(Check.allCases.count == 27)
     }
 
@@ -362,12 +344,10 @@ extension `Splat Tests`.Unit {
             }
         }
 
-        // Test splatted init works with backtick-space names
         let lid = Lid(`betreft het de staat`: true, `betreft het een provincie`: false)
         #expect(lid.arguments.`betreft het de staat` == true)
         #expect(lid.arguments.`betreft het een provincie` == false)
 
-        // Test allCases: 3^2 = 9 combinations
         #expect(Lid.allCases.count == 9)
     }
 
@@ -386,11 +366,6 @@ extension `Splat Tests`.Unit {
             }
         }
 
-        // Person should not have allCases — this is a compile-time check.
-        // If allCases were generated for non-Bool? types, this test file
-        // would fail to compile due to type mismatch. The fact that
-        // Person(name:age:) works but Person.allCases doesn't exist
-        // is verified by the compiler.
         let person = Person(name: "Alice", age: 30)
         #expect(person.arguments.name == "Alice")
     }
@@ -409,7 +384,6 @@ extension `Splat Tests`.Unit {
                 let lid2: Lid2.Arguments
             }
 
-            // Nested struct definitions that Arguments references
             struct Lid1 {
                 struct Arguments: Sendable {
                     let condition1: Bool
@@ -425,7 +399,6 @@ extension `Splat Tests`.Unit {
             }
         }
 
-        // Test flattened initializer - all 4 parameters in one call
         let article = Article(
             condition1: true,
             condition2: false,
@@ -433,7 +406,6 @@ extension `Splat Tests`.Unit {
             exception2: true
         )
 
-        // Verify nested structure was constructed correctly
         #expect(article.arguments.lid1.condition1 == true)
         #expect(article.arguments.lid1.condition2 == false)
         #expect(article.arguments.lid2.exception1 == false)
@@ -488,13 +460,10 @@ extension `Splat Tests`.Unit {
             let arguments: Arguments
 
             struct Arguments: Sendable {
-                /// The person's name
                 let name: String
 
-                /// The person's age
                 let age: Int
 
-                /// Whether the person is active
                 let isActive: Bool
             }
 
@@ -508,7 +477,6 @@ extension `Splat Tests`.Unit {
             struct Error: Swift::Error {}
         }
 
-        // Test that it compiles and works
         let example = try Example(name: "Test", age: 25, isActive: true)
         #expect(example.arguments.name == "Test")
         #expect(example.arguments.age == 25)

@@ -5,9 +5,8 @@ import Testing
 
 @testable import Splat_Macros
 
-enum `Expansion Tests` {}
-
-extension `Expansion Tests` {
+@Suite
+enum `Expansion Tests` {
     static func expansion(of source: String) throws -> String {
         let file = Parser.parse(source: source)
         let declaration = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)

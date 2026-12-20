@@ -5,20 +5,20 @@ extension Splat {
         let name: String
         let type: TypeSyntax
         let doc: String?
-        let path: [String]
+        let ancestry: [String]
         let defaultValue: InitializerClauseSyntax?
 
         init(
             name: String,
             type: TypeSyntax,
             doc: String?,
-            path: [String] = [],
+            ancestry: [String] = [],
             defaultValue: InitializerClauseSyntax? = nil
         ) {
             self.name = name
             self.type = type
             self.doc = doc
-            self.path = path
+            self.ancestry = ancestry
             self.defaultValue = defaultValue
         }
     }

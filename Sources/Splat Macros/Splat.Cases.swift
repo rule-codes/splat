@@ -11,7 +11,7 @@ extension Splat.Cases {
         structName: String
     ) -> DeclSyntax? {
         guard !properties.isEmpty else { return nil }
-        guard properties.allSatisfy({ $0.path.isEmpty }) else { return nil }
+        guard properties.allSatisfy({ $0.ancestry.isEmpty }) else { return nil }
         guard properties.allSatisfy({ isBoolOptional($0.type) }) else { return nil }
 
         let chain = buildChain(properties: properties, structName: structName)

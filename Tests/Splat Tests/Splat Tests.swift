@@ -6,7 +6,7 @@ struct `Splat Tests` {
     @Suite
     struct Unit {}
 
-    @Suite
+    @Suite(.timeLimit(.minutes(1)))
     struct Integration {}
 }
 

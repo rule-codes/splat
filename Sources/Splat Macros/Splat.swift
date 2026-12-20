@@ -68,7 +68,7 @@ extension Splat: MemberMacro {
         func collectProperties(
             from targetStruct: StructDeclSyntax,
             in declaration: some DeclGroupSyntax,
-            path: [String] = []
+            ancestry: [String] = []
         ) -> [Property] {
             let explicitInits = targetStruct.memberBlock.members
                 .compactMap { $0.decl.as(InitializerDeclSyntax.self) }
@@ -106,7 +106,7 @@ extension Splat: MemberMacro {
                             name: name,
                             type: type,
                             doc: docComment,
-                            path: path,
+                            ancestry: ancestry,
                             defaultValue: defaultsByName[name]
                         )
                     }
@@ -136,11 +136,11 @@ extension Splat: MemberMacro {
                             .compactMap({ $0.decl.as(StructDeclSyntax.self) })
                             .first(where: { $0.name.text == "Arguments" })
                     {
-                        let nestedPath = path + [property.name]
+                        let nestedAncestry = ancestry + [property.name]
                         let nestedProperties = collectProperties(
                             from: nestedArgumentsStruct,
                             in: declaration,
-                            path: nestedPath
+                            ancestry: nestedAncestry
                         )
                         allProperties.append(contentsOf: nestedProperties)
                     } else {
@@ -258,7 +258,7 @@ extension Splat: MemberMacro {
         }
 
         func buildArgumentsInit(properties: [Property]) -> String {
-            let allDirect = properties.allSatisfy { $0.path.isEmpty }
+            let allDirect = properties.allSatisfy { $0.ancestry.isEmpty }
 
             if allDirect {
                 return properties.map { "\(splatArgumentLabel($0.name)): `\($0.name)`" }.joined(
@@ -268,7 +268,7 @@ extension Splat: MemberMacro {
 
             var groups: [(key: String?, props: [Property])] = []
             for property in properties {
-                let key = property.path.first
+                let key = property.ancestry.first
                 if let last = groups.indices.last, groups[last].key == key {
                     groups[last].props.append(property)
                 } else {
@@ -287,7 +287,7 @@ extension Splat: MemberMacro {
                         name: prop.name,
                         type: prop.type,
                         doc: prop.doc,
-                        path: Array(prop.path.dropFirst()),
+                        ancestry: Array(prop.ancestry.dropFirst()),
                         defaultValue: prop.defaultValue
                     )
                 }

@@ -53,13 +53,13 @@ extension `Splat Tests`.Integration {
         }
     }
 
-    @Test
+    @Test(.timeLimit(.minutes(1)))
     func `regular callable style`() {
         let result = Fixture.Condition(satisfied: true)
         #expect(result.output == .valid)
     }
 
-    @Test
+    @Test(.timeLimit(.minutes(1)))
     func `regular explicit init`() {
         let result = Fixture.Condition(satisfied: true)
         #expect(result.output == .valid)

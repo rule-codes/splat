@@ -1,1 +1,1 @@
-@frozen public enum Fixture {}
+public enum Fixture {}

@@ -1,0 +1,9 @@
+[
+  {
+    "place": "Sources/Splat Macros/Splat.swift expansion unseen",
+    "digest": "d82195af1b682544-70a59e000196f0e5",
+    "claim": "safe",
+    "reason": "The value handed over is a String that declarations(of:in:) wrote, and stringLiteral: takes every String: it parses the text and returns a syntax node for any text, with the errors kept in the node. No index, count or range is handed over.",
+    "writer": 9720
+  }
+]

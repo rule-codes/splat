@@ -53,6 +53,13 @@ extension `Expansion Tests` {
             #expect(expansion.contains("name: `name`"))
             #expect(!expansion.contains("ignored"))
         }
+
+        @Test
+        func `the missing struct is named`() {
+            #expect(
+                Splat.Error.noTargetStruct("Options").description == "@Splat requires a nested struct named 'Options'"
+            )
+        }
     }
 }
 
@@ -159,6 +166,328 @@ extension `Expansion Tests` {
             #expect(expansion.contains("///   - age: The age in years."))
             #expect(expansion.contains("///   - height: Double"))
             #expect(expansion.contains("/// - Throws: When the person is not alive."))
+        }
+    }
+}
+
+extension `Expansion Tests` {
+    @Suite
+    struct `The exact text` {
+        @Test
+        func `an optional Bool in either spelling gives every combination`() throws {
+            let expansion = try `Expansion Tests`.expansion(
+                of: """
+                    @Splat
+                    struct Rule {
+                        let arguments: Arguments
+                        struct Arguments {
+                            let first: Bool?
+                            let second: Optional<Bool>
+                        }
+                    }
+                    """
+            )
+            #expect(
+                expansion == """
+                    @discardableResult
+                    /// Initializer that takes each property of ``Arguments`` separately.
+                    ///
+                    /// This initializer provides direct parameter access without explicitly creating
+                    /// a ``Arguments`` instance.
+                    ///
+                    /// - Parameters:
+                    ///   - first: Bool?
+                    ///   - second: Optional<Bool>
+                    public init(
+                        `first`: Bool?,
+                        `second`: Optional<Bool>
+                    ) {
+                        self.init(Arguments(
+                            first: `first`, second: `second`
+                        ))
+                    }
+                    public static let allCases: [Arguments] = {
+                        let _v: [Bool?] = [true, false, nil]
+                        return _v.flatMap { v0 in
+                        _v.map { v1 in
+                            Arguments(first: v0, second: v1)
+                        }
+                    }
+                    }()
+                    """
+            )
+        }
+
+        @Test(arguments: ["Bool", "Int?", "Optional<Int>", "Array<Bool>", "Result<Bool, Bool>", "[Bool]"])
+        func `any other type gives no combinations`(type: String) throws {
+            let expansion = try `Expansion Tests`.expansion(
+                of: """
+                    @Splat
+                    struct Rule {
+                        let arguments: Arguments
+                        struct Arguments {
+                            let first: Bool?
+                            let second: \(type)
+                        }
+                    }
+                    """
+            )
+            #expect(!expansion.contains("allCases"))
+        }
+
+        @Test
+        func `an optional Bool of a nested arguments struct gives no combinations`() throws {
+            let expansion = try `Expansion Tests`.expansion(
+                of: """
+                    @Splat
+                    struct Rule {
+                        let arguments: Arguments
+                        struct Arguments { let part: Part.Arguments }
+                        struct Part {
+                            struct Arguments { let first: Bool? }
+                        }
+                    }
+                    """
+            )
+            #expect(!expansion.contains("allCases"))
+        }
+
+        @Test
+        func `nested arguments, defaults, throws and names that need backticks`() throws {
+            let expansion = try `Expansion Tests`.expansion(
+                of: """
+                    @Splat
+                    struct Report {
+                        let arguments: Arguments
+                        let output: Int
+                        /** Checks the report.
+                         *  - Throws: When it is empty.
+                         */
+                        init(_ arguments: Arguments) throws(Failure) {}
+                        init(other: Int) {}
+                        struct Arguments {
+                            let `a title`: String
+                            let part: `Part`.Arguments
+                            let `1st`: Int
+                            let _x1: Int
+                            let far: Elsewhere.Arguments
+                            init(
+                                `a title`: String = "none",
+                                part: Part.Arguments,
+                                `1st`: Int,
+                                _x1: Int = 1,
+                                far: Elsewhere.Arguments
+                            ) {}
+                        }
+                        struct Other {}
+                        struct Part {
+                            struct Ignored {}
+                            struct Arguments {
+                                let inner: Inner.Arguments
+                                let size: Int
+                            }
+                        }
+                        struct Inner {
+                            struct Arguments { let depth: Int }
+                        }
+                    }
+                    """
+            )
+            #expect(
+                expansion == """
+                    /// Initializer that takes each property of ``Arguments`` separately.
+                    ///
+                    /// This initializer provides direct parameter access without explicitly creating
+                    /// a ``Arguments`` instance.
+                    ///
+                    /// - Parameters:
+                    ///   - a title: String
+                    ///   - depth: Int
+                    ///   - size: Int
+                    ///   - 1st: Int
+                    ///   - _x1: Int
+                    ///   - far: Elsewhere.Arguments
+                    /// - Throws: When it is empty.
+                    public init(
+                        `a title`: String = "none",
+                        `depth`: Int,
+                        `size`: Int,
+                        `1st`: Int,
+                        `_x1`: Int = 1,
+                        `far`: Elsewhere.Arguments
+                    ) throws(Self.Failure) {
+                        try self.init(Arguments(
+                            `a title`: `a title`,
+                            part: .init(inner: .init(depth: `depth`),
+                            size: `size`),
+                            `1st`: `1st`, _x1: `_x1`, far: `far`
+                        ))
+                    }
+                    """
+            )
+        }
+
+        @Test
+        func `an arguments initializer without parameters`() throws {
+            let expansion = try `Expansion Tests`.expansion(
+                of: """
+                    @Splat(structName: "Options")
+                    struct Defaults {
+                        let arguments: Options
+                        init(_ arguments: Options) throws(Failure) {}
+                        struct Options {
+                            let name: String
+                            init() { name = "" }
+                        }
+                    }
+                    """
+            )
+            #expect(
+                expansion == """
+                    @discardableResult
+                    /// Initializer that creates a ``Options`` instance with default values.
+                    public init() throws(Self.Failure) {
+                        try self.init(Options())
+                    }
+                    """
+            )
+        }
+
+        @Test
+        func `the docs of the arguments initializer in a block comment`() throws {
+            let expansion = try `Expansion Tests`.expansion(
+                of: """
+                    @Splat
+                    struct Person {
+                        let arguments: Arguments
+                        init(_ arguments: Arguments) throws {}
+                        struct Arguments {
+                            /** The age.
+                             * In years.
+                             */
+                            let age: Int
+                            let name: String
+                            let height: Double
+                            /**
+                             * Makes the arguments.
+                             * In one step.
+                             * - Parameters:
+                             * nobody reads this line
+                             *   - name: The name:
+                             *     in full.
+                             *   - no colon
+                             *   - height: The height.
+                             */
+                            init(age: Int, name: String, height: Double) {}
+                        }
+                    }
+                    """
+            )
+            #expect(
+                expansion == """
+                    @discardableResult
+                    /// Makes the arguments.
+                    /// In one step.
+                    ///
+                    /// - Parameters:
+                    ///   - age: The age.
+                    ///     In years.
+                    ///   - name: The name:
+                    ///     in full.
+                    ///   - height: The height.
+                    /// - Throws: Error if initialization fails.
+                    public init(
+                        `age`: Int,
+                        `name`: String,
+                        `height`: Double
+                    ) throws {
+                        try self.init(Arguments(
+                            age: `age`, name: `name`, height: `height`
+                        ))
+                    }
+                    """
+            )
+        }
+
+        @Test
+        func `an arguments initializer whose docs name only parameters`() throws {
+            let expansion = try `Expansion Tests`.expansion(
+                of: """
+                    @Splat
+                    struct Person {
+                        let arguments: Arguments
+                        struct Arguments {
+                            let age: Int
+                            /// - Parameters:
+                            ///   - age: The age.
+                            init(age: Int) {}
+                        }
+                    }
+                    """
+            )
+            #expect(
+                expansion == """
+                    @discardableResult
+                    /// Initializer that takes each property of ``Arguments`` separately.
+                    ///
+                    /// This initializer provides direct parameter access without explicitly creating
+                    /// a ``Arguments`` instance.
+                    ///
+                    /// - Parameters:
+                    ///   - age: The age.
+                    public init(
+                        `age`: Int
+                    ) {
+                        self.init(Arguments(
+                            age: `age`
+                        ))
+                    }
+                    """
+            )
+        }
+    }
+}
+
+extension `Expansion Tests` {
+    @Suite
+    struct `Arguments structs that hold each other` {
+        @Test
+        func `an arguments struct that holds itself stays one parameter`() throws {
+            let expansion = try `Expansion Tests`.expansion(
+                of: """
+                    @Splat
+                    struct Tree {
+                        let arguments: Arguments
+                        struct Arguments { let node: Node.Arguments }
+                        struct Node {
+                            struct Arguments { let child: Node.Arguments }
+                        }
+                    }
+                    """
+            )
+            #expect(expansion.contains("node: .init(child: `child`)"))
+            #expect(expansion.contains("`child`: Node.Arguments"))
+        }
+
+        @Test
+        func `two arguments structs that hold each other stop at the first repeat`() throws {
+            let expansion = try `Expansion Tests`.expansion(
+                of: """
+                    @Splat
+                    struct Tree {
+                        let arguments: Arguments
+                        struct Arguments { let left: Left.Arguments }
+                        struct Left {
+                            struct Arguments { let right: Right.Arguments }
+                        }
+                        struct Right {
+                            struct Arguments { let back: Left.Arguments }
+                        }
+                    }
+                    """
+            )
+            #expect(expansion.contains("left: .init(right: .init(back: `back`))"))
+            #expect(expansion.contains("`back`: Left.Arguments"))
         }
     }
 }

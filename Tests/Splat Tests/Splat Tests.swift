@@ -1,4 +1,5 @@
 import Splat
+import Standard_Library_Extensions_Test_Support
 import Testing
 
 @Suite
@@ -6,7 +7,7 @@ struct `Splat Tests` {
     @Suite
     struct Unit {}
 
-    @Suite(.timeLimit(.minutes(1)))
+    @Suite(.hang)
     struct Integration {}
 }
 

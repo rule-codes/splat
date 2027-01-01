@@ -1,4 +1,5 @@
 import Splat_Test_Support
+import Standard_Library_Extensions_Test_Support
 import Testing
 
 extension `Splat Tests`.Integration {
@@ -53,13 +54,13 @@ extension `Splat Tests`.Integration {
         }
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `regular callable style`() {
         let result = Fixture.Condition(satisfied: true)
         #expect(result.output == .valid)
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `regular explicit init`() {
         let result = Fixture.Condition(satisfied: true)
         #expect(result.output == .valid)
